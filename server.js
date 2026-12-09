@@ -5,6 +5,7 @@ import { checkJob, buildChecklist } from "./rules.js";
 const app = express();
 app.use(express.json({ limit: "6mb" }));
 app.use(express.static("public"));
+const port = process.env.PORT || 8080;
 
 // API key comes from an environment variable. Never put it in code or the frontend.
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
