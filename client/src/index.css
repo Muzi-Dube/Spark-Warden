@@ -21,18 +21,17 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--graphite-50);
-  background-color: var(--obsidian-950);
+  background-color: #16181d;
   background-image:
-    radial-gradient(circle at 18% 18%, var(--shadow-gold-glow) 0%, transparent 45%),
-    radial-gradient(circle at 84% 78%, var(--shadow-gold-glow) 0%, transparent 48%),
+    radial-gradient(circle at 18% 18%, rgba(216, 171, 67, 0.1) 0%, transparent 48%),
+    radial-gradient(circle at 82% 76%, rgba(243, 220, 154, 0.12) 0%, transparent 52%),
     linear-gradient(
       135deg,
-      var(--obsidian-950) 0%,
-      var(--gold-950) 22%,
-      var(--obsidian-900) 44%,
-      var(--gold-900) 68%,
-      var(--gold-800) 86%,
-      var(--gold-700) 100%
+      #14161a 0%,
+      #191c21 26%,
+      #22252b 52%,
+      #2d3035 78%,
+      #3b3d3e 100%
     );
   background-attachment: fixed;
 }

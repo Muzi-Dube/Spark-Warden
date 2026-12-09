@@ -1,8 +1,23 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import clipIcon from './assets/clip-svgrepo-com.svg'
 import closeIcon from './assets/close-svgrepo-com.svg'
 import imagePlaceholderIcon from './assets/image-placeholder-svgrepo-com.svg'
 import menuIcon from './assets/menu-duo-lg-svgrepo-com.svg'
+import recordingIcon from './assets/recording-svgrepo-com.svg'
 import sendIcon from './assets/send-svgrepo-com.svg'
+import tickIcon from './assets/tick-svgrepo-com(1).svg'
+import EvidenceExtractionPanel from './components/EvidenceExtractionPanel'
+import ExtractionConfidenceCard from './components/ExtractionConfidenceCard'
+import RotatingPrecaution from './components/RotatingPrecaution'
+import SafetyStatusPanel from './components/SafetyStatusPanel'
+import {
+  buildRunBehaviorSnapshot,
+  loadSafetyProfile,
+  recordChecklistCompletion,
+  recordNewAnalysisRun,
+  resetSafetyProfile,
+  updateRunVerificationBehavior,
+} from './utils/gamification'
 import './App.css'
 
 const MAX_TEXT_LENGTH = 4000
@@ -24,6 +39,31 @@ const STATUS_META = {
     summary: 'Critical safety hazard detected. Stop and resolve before energizing.',
     bannerClass: 'status-banner--danger',
   },
+}
+
+function setValueAtPath(obj, path, value) {
+  const clone = structuredClone(obj)
+  const parts = path.split('.')
+  let cursor = clone
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    if (!cursor[parts[i]] || typeof cursor[parts[i]] !== 'object') {
+      cursor[parts[i]] = {}
+    }
+    cursor = cursor[parts[i]]
+  }
+  cursor[parts[parts.length - 1]] = value
+  return clone
+}
+
+function getValueAtPath(obj, path) {
+  return path.split('.').reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj)
+}
+
+function createRunId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
 function StatusIcon({ status, size = 28 }) {
@@ -112,18 +152,44 @@ export default function App() {
   const photoHintId = useId()
   const uploadCardId = useId()
   const sideMenuId = useId()
+  const promptTextareaRef = useRef(null)
   const fileInputRef = useRef(null)
   const formRef = useRef(null)
   const menuButtonRef = useRef(null)
+  const firstCheckAtRef = useRef(null)
+  const recognitionRef = useRef(null)
 
   const [jobText, setJobText] = useState('')
   const [photo, setPhoto] = useState(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isUploadCardOpen, setIsUploadCardOpen] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [isEvaluating, setIsEvaluating] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const [runId, setRunId] = useState(null)
+  const [draftExtracted, setDraftExtracted] = useState(null)
+  const [manualCorrections, setManualCorrections] = useState({})
+  const [keepCorrectionsOnAnalyze, setKeepCorrectionsOnAnalyze] = useState(true)
   const [checkedItems, setCheckedItems] = useState({})
+  const [safetyProfile, setSafetyProfile] = useState(() => loadSafetyProfile())
+  const [recentRewardToast, setRecentRewardToast] = useState('')
+
+  useLayoutEffect(() => {
+    const textarea = promptTextareaRef.current
+    if (!textarea) return
+
+    textarea.style.height = 'auto'
+    const contentHeight = textarea.scrollHeight
+    const maxHeight = Number.parseFloat(window.getComputedStyle(textarea).maxHeight)
+    const cappedHeight = Number.isFinite(maxHeight)
+      ? Math.min(contentHeight, maxHeight)
+      : contentHeight
+
+    textarea.style.height = `${cappedHeight}px`
+    textarea.style.overflowY = contentHeight > cappedHeight ? 'auto' : 'hidden'
+  }, [jobText])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -136,6 +202,66 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isMenuOpen])
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop()
+    }
+  }, [])
+
+  function stopVoiceDictation() {
+    recognitionRef.current?.stop()
+    recognitionRef.current = null
+    setIsRecording(false)
+  }
+
+  function handleToggleRecording() {
+    if (isRecording) {
+      stopVoiceDictation()
+      return
+    }
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      setError('Voice dictation is not supported in this browser.')
+      return
+    }
+
+    setError('')
+    const recognition = new SpeechRecognition()
+    recognition.lang = 'en-US'
+    recognition.interimResults = false
+    recognition.continuous = false
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results || [])
+        .map((res) => res[0]?.transcript || '')
+        .join(' ')
+        .trim()
+      if (transcript) {
+        setJobText((prev) => {
+          const joined = prev.trim() ? `${prev.trim()} ${transcript}` : transcript
+          return joined.slice(0, MAX_TEXT_LENGTH)
+        })
+      }
+    }
+
+    recognition.onerror = () => {
+      setIsRecording(false)
+      recognitionRef.current = null
+      setError('Could not capture voice input. Please check microphone permissions.')
+    }
+
+    recognition.onend = () => {
+      setIsRecording(false)
+      recognitionRef.current = null
+    }
+
+    recognitionRef.current = recognition
+    setIsRecording(true)
+    recognition.start()
+  }
 
   async function handleFileChange(event) {
     const file = event.target.files?.[0]
@@ -181,19 +307,145 @@ export default function App() {
   }
 
   function handleReset() {
+    stopVoiceDictation()
     setJobText('')
     handleRemovePhoto()
     setIsUploadCardOpen(false)
     setError('')
     setResult(null)
+    setRunId(null)
+    setDraftExtracted(null)
+    setManualCorrections({})
+    setKeepCorrectionsOnAnalyze(true)
     setCheckedItems({})
+    setRecentRewardToast('')
+    firstCheckAtRef.current = null
   }
 
-  function toggleChecklistItem(index) {
-    setCheckedItems((prev) => ({
+  function handleResetProfile() {
+    const fresh = resetSafetyProfile()
+    setSafetyProfile(fresh)
+    setRecentRewardToast('Demo Trust Score and Points progress reset.')
+  }
+
+  function handleDraftFieldChange(path, value) {
+    setDraftExtracted((prev) => (prev ? setValueAtPath(prev, path, value) : prev))
+    setManualCorrections((prev) => ({
       ...prev,
-      [index]: !prev[index],
+      [path]: value,
     }))
+  }
+
+  const hasPendingEdits = useMemo(() => {
+    if (!result?.extracted || !draftExtracted) return false
+    return Object.keys(manualCorrections).some(
+      (path) => getValueAtPath(draftExtracted, path) !== getValueAtPath(result.extracted, path)
+    )
+  }, [draftExtracted, manualCorrections, result])
+
+  const allCorrectedFields = useMemo(() => {
+    const fromResult = Array.isArray(result?.correctedFields) ? result.correctedFields : []
+    return Array.from(new Set([...fromResult, ...Object.keys(manualCorrections)]))
+  }, [manualCorrections, result])
+
+  const checklist = useMemo(() => {
+    const raw = Array.isArray(result?.checklist) ? result.checklist : []
+    return raw.map((item, idx) =>
+      typeof item === 'string'
+        ? { id: `step-${idx}`, text: item, category: 'Safety', critical: false }
+        : {
+            id: item.id || `step-${idx}`,
+            text: item.text || '',
+            category: item.category || 'Safety',
+            critical: Boolean(item.critical),
+          }
+    )
+  }, [result])
+
+  function toggleChecklistItem(itemId) {
+    const now = new Date().getTime()
+    if (!firstCheckAtRef.current) {
+      firstCheckAtRef.current = now
+    }
+
+    const next = {
+      ...checkedItems,
+      [itemId]: !checkedItems[itemId],
+    }
+    setCheckedItems(next)
+
+    if (checklist.length > 0 && runId) {
+      const allDone = checklist.every((item) => Boolean(next[item.id]))
+      if (allDone) {
+        const elapsedMs = firstCheckAtRef.current ? now - firstCheckAtRef.current : 0
+        const hasManualVerification = allCorrectedFields.length > 0
+        const outcome = recordChecklistCompletion(safetyProfile, {
+          runId,
+          result,
+          hasPhoto: Boolean(photo),
+          hasManualVerification,
+          elapsedMs,
+          itemCount: checklist.length,
+        })
+
+        if (outcome.pointsAwarded > 0) {
+          setSafetyProfile(outcome.profile)
+          if (outcome.newlyUnlockedCoupon) {
+            setRecentRewardToast(
+              `+${outcome.pointsAwarded} points! You unlocked the 40% Electrical Tools Discount Coupon!`
+            )
+          } else if (outcome.wasRushed) {
+            setRecentRewardToast(
+              `+${outcome.pointsAwarded} points earned. Tip: take time to verify each checklist step—rushed checks reduce Trust Score.`
+            )
+          } else {
+            setRecentRewardToast(
+              `+${outcome.pointsAwarded} points earned for completing the pre-work safety checklist!`
+            )
+          }
+        }
+      }
+    }
+  }
+
+  async function handleApplyCorrections() {
+    if (!draftExtracted || !result) return
+    setIsEvaluating(true)
+    setError('')
+
+    try {
+      const response = await fetch('/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          extracted: draftExtracted,
+          sources: result.sources,
+          confidence: result.confidence,
+          correctedFields: allCorrectedFields,
+        }),
+      })
+
+      const data = await response.json().catch(() => null)
+      if (!response.ok || !data?.status) {
+        throw new Error(data?.error || 'Could not re-evaluate corrected values.')
+      }
+
+      setResult(data)
+      setDraftExtracted(structuredClone(data.extracted))
+
+      if (runId) {
+        const updatedProfile = updateRunVerificationBehavior(safetyProfile, runId, {
+          result: data,
+          hasManualVerification: true,
+        })
+        setSafetyProfile(updatedProfile)
+      }
+      setRecentRewardToast('Safety rules re-evaluated using your manual corrections.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to re-evaluate safety rules.')
+    } finally {
+      setIsEvaluating(false)
+    }
   }
 
   function handleTextareaKeyDown(event) {
@@ -225,6 +477,7 @@ export default function App() {
 
     setIsLoading(true)
     setError('')
+    setRecentRewardToast('')
 
     try {
       const payload = {}
@@ -232,6 +485,9 @@ export default function App() {
       if (photo) {
         payload.imageBase64 = photo.imageBase64
         payload.mimeType = photo.mimeType
+      }
+      if (keepCorrectionsOnAnalyze && Object.keys(manualCorrections).length > 0) {
+        payload.manualOverrides = manualCorrections
       }
 
       const response = await fetch('/analyze', {
@@ -259,9 +515,26 @@ export default function App() {
         throw new Error('Received an unexpected response from the server.')
       }
 
+      const nextRunId = createRunId()
       setResult(data)
+      setRunId(nextRunId)
+      setDraftExtracted(structuredClone(data.extracted || {}))
+      if (!keepCorrectionsOnAnalyze) {
+        setManualCorrections({})
+      }
       setCheckedItems({})
+      firstCheckAtRef.current = null
       setIsUploadCardOpen(false)
+
+      const snapshot = buildRunBehaviorSnapshot({
+        runId: nextRunId,
+        result: data,
+        hasPhoto: Boolean(photo),
+        hasManualVerification:
+          keepCorrectionsOnAnalyze && Object.keys(manualCorrections).length > 0,
+      })
+      const updatedProfile = recordNewAnalysisRun(safetyProfile, snapshot)
+      setSafetyProfile(updatedProfile)
     } catch (err) {
       const message =
         err instanceof TypeError
@@ -278,7 +551,7 @@ export default function App() {
   const statusKey = result?.status && STATUS_META[result.status] ? result.status : 'warning'
   const statusInfo = STATUS_META[statusKey]
   const findings = Array.isArray(result?.findings) ? result.findings : []
-  const checklist = Array.isArray(result?.checklist) ? result.checklist : []
+  const completedCount = checklist.filter((item) => Boolean(checkedItems[item.id])).length
 
   return (
     <div className={`app-shell ${result ? 'app-shell--has-results' : ''}`}>
@@ -315,24 +588,24 @@ export default function App() {
         <nav className="side-menu-nav" aria-label="Primary navigation">
           <p className="side-menu-heading">Navigation</p>
           <a
-            href="/"
-            className="side-menu-item pill-surface"
+            href="#job-input-heading"
+            className="side-menu-link"
             tabIndex={isMenuOpen ? 0 : -1}
             onClick={() => setIsMenuOpen(false)}
           >
             About
           </a>
-          <button
-            type="button"
-            className="side-menu-item pill-surface"
+          <a
+            href="#findings-heading"
+            className="side-menu-link"
             tabIndex={isMenuOpen ? 0 : -1}
             onClick={() => setIsMenuOpen(false)}
           >
             Get Help
-          </button>
+          </a>
           <a
-            href="/"
-            className="side-menu-item pill-surface"
+            href="#checklist-heading"
+            className="side-menu-link"
             tabIndex={isMenuOpen ? 0 : -1}
             onClick={() => setIsMenuOpen(false)}
           >
@@ -349,6 +622,12 @@ export default function App() {
       </header>
 
       <main className="app-main">
+        <SafetyStatusPanel
+          profile={safetyProfile}
+          recentRewardToast={recentRewardToast}
+          onResetProfile={handleResetProfile}
+        />
+
         <section className="prompt-section" aria-labelledby="job-input-heading">
           <h2 id="job-input-heading" className="sr-only">
             Job details input
@@ -372,7 +651,19 @@ export default function App() {
                 {photo && <span className="attached-dot" aria-hidden="true" />}
               </button>
 
+              <button
+                type="button"
+                className={`icon-pill-btn pill-surface ${isRecording ? 'icon-pill-btn--recording' : ''}`}
+                aria-label={isRecording ? 'Stop voice dictation' : 'Dictate job description with microphone'}
+                aria-pressed={isRecording}
+                onClick={handleToggleRecording}
+              >
+                <img src={recordingIcon} alt="" className="icon-pill-img" aria-hidden="true" />
+                {isRecording && <span className="recording-dot" aria-hidden="true" />}
+              </button>
+
               <textarea
+                ref={promptTextareaRef}
                 id={descriptionId}
                 rows={1}
                 className="prompt-textarea"
@@ -390,7 +681,7 @@ export default function App() {
                     type="button"
                     className="btn-pill-secondary pill-surface"
                     onClick={handleReset}
-                    disabled={isLoading}
+                    disabled={isLoading || isEvaluating}
                   >
                     Clear
                   </button>
@@ -399,7 +690,7 @@ export default function App() {
                 <button
                   type="submit"
                   className="btn-pill-primary pill-surface"
-                  disabled={isLoading}
+                  disabled={isLoading || isEvaluating}
                   aria-busy={isLoading}
                 >
                   {isLoading ? (
@@ -412,6 +703,8 @@ export default function App() {
               </div>
             </div>
 
+            <RotatingPrecaution />
+
             <div className="prompt-meta-row">
               <p id={descriptionHintId} className="prompt-hint">
                 Press Enter to analyze (Shift+Enter for new line).
@@ -420,6 +713,7 @@ export default function App() {
               <div className="prompt-meta-right">
                 {photo && (
                   <span className="attached-chip pill-surface">
+                    <img src={clipIcon} alt="" className="attached-clip-img" aria-hidden="true" />
                     <img src={photo.previewUrl} alt="" className="attached-chip-thumb" aria-hidden="true" />
                     <span className="attached-chip-name">{photo.name}</span>
                   </span>
@@ -440,7 +734,8 @@ export default function App() {
             >
               <div className="upload-card-header">
                 <h3 id="upload-card-heading" className="upload-card-title">
-                  Upload equipment or panel photo (optional)
+                  <img src={clipIcon} alt="" className="inline-clip-img" aria-hidden="true" />
+                  <span>Upload equipment or panel photo (optional)</span>
                 </h3>
                 <button
                   type="button"
@@ -524,8 +819,9 @@ export default function App() {
               </div>
 
               <section className="panel" aria-labelledby="findings-heading">
+                <span className="panel-eyebrow">Authoritative Rule-Based Verdicts</span>
                 <h2 id="findings-heading" className="section-heading">
-                  Findings
+                  Safety Findings &amp; Explanations
                 </h2>
                 {findings.length === 0 ? (
                   <p className="empty-findings">
@@ -540,14 +836,29 @@ export default function App() {
                           key={`${finding.rule || 'finding'}-${index}`}
                           className={`finding-item finding-item--${level}`}
                         >
-                          <span className={`finding-badge finding-badge--${level}`}>
-                            <StatusIcon status={level} size={14} />
-                            <span>{level.toUpperCase()}</span>
-                          </span>
-                          <p className="finding-message">{finding.message}</p>
-                          <p className="finding-fix">
-                            <strong>Fix:</strong> {finding.fix}
-                          </p>
+                          <div className="finding-top-row">
+                            <span className={`finding-badge finding-badge--${level}`}>
+                              <StatusIcon status={level} size={14} />
+                              <span>{level.toUpperCase()}</span>
+                            </span>
+                            {finding.rule && (
+                              <span className="finding-rule-code">{finding.rule}</span>
+                            )}
+                          </div>
+
+                          <div className="finding-explain-grid">
+                            <p className="finding-detail">
+                              <strong>What it is:</strong> {finding.what || finding.message}
+                            </p>
+                            {finding.why && (
+                              <p className="finding-detail finding-detail--why">
+                                <strong>Why it is dangerous:</strong> {finding.why}
+                              </p>
+                            )}
+                            <p className="finding-detail finding-detail--fix">
+                              <strong>What to check / correct:</strong> {finding.fix}
+                            </p>
+                          </div>
                         </li>
                       )
                     })}
@@ -557,24 +868,46 @@ export default function App() {
 
               {checklist.length > 0 && (
                 <section className="panel" aria-labelledby="checklist-heading">
-                  <h2 id="checklist-heading" className="section-heading">
-                    Pre-work checklist
-                  </h2>
+                  <div className="checklist-header-row">
+                    <div>
+                      <span className="panel-eyebrow">Tailored to Job, Specs &amp; Hazards</span>
+                      <h2 id="checklist-heading" className="section-heading checklist-heading">
+                        Pre-work checklist
+                      </h2>
+                    </div>
+                    <span className="checklist-progress-pill">
+                      {completedCount} / {checklist.length} done
+                    </span>
+                  </div>
                   <ul className="checklist-list">
-                    {checklist.map((item, index) => {
-                      const isChecked = Boolean(checkedItems[index])
+                    {checklist.map((item) => {
+                      const isChecked = Boolean(checkedItems[item.id])
                       return (
-                        <li key={index} className="checklist-item">
+                        <li
+                          key={item.id}
+                          className={`checklist-item ${item.critical ? 'checklist-item--critical' : ''}`}
+                        >
                           <label className="checklist-label">
                             <input
                               type="checkbox"
-                              className="checklist-checkbox"
+                              className="checklist-checkbox sr-only"
                               checked={isChecked}
-                              onChange={() => toggleChecklistItem(index)}
+                              onChange={() => toggleChecklistItem(item.id)}
                             />
-                            <span className={isChecked ? 'checklist-text--done' : undefined}>
-                              {item}
+                            <span
+                              className={`checklist-check-box ${isChecked ? 'checklist-check-box--checked' : ''}`}
+                              aria-hidden="true"
+                            >
+                              {isChecked && <img src={tickIcon} alt="" className="checklist-tick-img" />}
                             </span>
+                            <div className="checklist-content">
+                              <span className={isChecked ? 'checklist-text--done' : undefined}>
+                                {item.text}
+                              </span>
+                              <span className={`checklist-category ${item.critical ? 'checklist-category--critical' : ''}`}>
+                                {item.category}
+                              </span>
+                            </div>
                           </label>
                         </li>
                       )
@@ -582,6 +915,20 @@ export default function App() {
                   </ul>
                 </section>
               )}
+
+              <ExtractionConfidenceCard confidence={result.confidence} />
+
+              <EvidenceExtractionPanel
+                draftExtracted={draftExtracted}
+                sources={result.sources}
+                correctedFields={allCorrectedFields}
+                hasPendingEdits={hasPendingEdits}
+                isEvaluating={isEvaluating}
+                keepCorrectionsOnAnalyze={keepCorrectionsOnAnalyze}
+                onToggleKeepCorrections={setKeepCorrectionsOnAnalyze}
+                onFieldChange={handleDraftFieldChange}
+                onApplyCorrections={handleApplyCorrections}
+              />
 
               {result.disclaimer && (
                 <aside className="disclaimer-box" aria-label="Safety disclaimer">
