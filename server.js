@@ -77,5 +77,6 @@ app.post("/analyze", async (req, res) => {
   }
 });
 
-const port = process.env.PORT || 8080; // Cloud Run provides PORT
-app.listen(port, () => console.log(`SparkCheck on ${port}`));
+app.listen(port, "0.0.0.0", () => {
+  console.log(`SparkCheck on ${port}`);
+});
