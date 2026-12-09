@@ -1,0 +1,38 @@
+:root {
+  --graphite-950: #0b0d10;
+  --graphite-900: #14171c;
+  --graphite-800: #1d222a;
+  --graphite-700: #2e3540;
+  --graphite-600: #465060;
+  --graphite-300: #b8c0cc;
+  --graphite-50: #f4f6f8;
+
+  --silver-200: #e2e6ec;
+  --silver-100: #f1f3f6;
+
+  --obsidian-950: #050506;
+  --obsidian-900: #0e0d0a;
+  --gold-950: #171105;
+  --gold-900: #261c08;
+  --gold-800: #3d2c0d;
+  --gold-700: #5c4314;
+  --gold-600: #85621d;
+  --gold-500: #b38629;
+  --gold-400: #d8ab43;
+  --gold-200: #f3dc9a;
+
+  --surface-glass: rgba(16, 15, 13, 0.86);
+  --surface-glass-elevated: rgba(24, 21, 16, 0.92);
+  --surface-pill-dark: rgba(28, 25, 19, 0.95);
+  --shine-white: rgba(255, 255, 255, 0.5);
+  --shine-white-soft: rgba(255, 255, 255, 0.16);
+  --shadow-ambient: rgba(0, 0, 0, 0.55);
+  --shadow-gold-glow: rgba(216, 171, 67, 0.14);
+
+  --status-safe: #22c55e;
+  --status-safe-surface: #11261b;
+  --status-warning: #facc15;
+  --status-warning-surface: #28210c;
+  --status-danger: #f87171;
+  --status-danger-surface: #2c1416;
+}
