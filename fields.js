@@ -1,0 +1,16 @@
+export const EXTRACTED_FIELDS = [
+  'task',
+  'equipment.type',
+  'equipment.nameplate_voltage_v',
+  'equipment.phase',
+  'equipment.rated_current_a',
+  'equipment.has_capacitors',
+  'supply.voltage_v',
+  'supply.phase',
+  'supply.breaker_a',
+  'supply.wire_gauge_awg',
+  'supply.wire_material',
+  'steps_mentioned.lockout_tagout',
+  'steps_mentioned.test_dead',
+  'steps_mentioned.capacitor_discharge',
+]

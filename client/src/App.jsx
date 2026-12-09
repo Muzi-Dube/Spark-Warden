@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import clipIcon from './assets/clip-svgrepo-com.svg'
 import closeIcon from './assets/close-svgrepo-com.svg'
 import imagePlaceholderIcon from './assets/image-placeholder-svgrepo-com.svg'
@@ -36,7 +43,8 @@ const STATUS_META = {
   },
   danger: {
     label: 'DANGER',
-    summary: 'Critical safety hazard detected. Stop and resolve before energizing.',
+    summary:
+      'Critical safety hazard detected. Stop and resolve before energizing.',
     bannerClass: 'status-banner--danger',
   },
 }
@@ -56,11 +64,19 @@ function setValueAtPath(obj, path, value) {
 }
 
 function getValueAtPath(obj, path) {
-  return path.split('.').reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj)
+  return path
+    .split('.')
+    .reduce(
+      (acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined),
+      obj,
+    )
 }
 
 function createRunId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
     return crypto.randomUUID()
   }
   return `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -140,7 +156,8 @@ function readFileAsBase64(file) {
         base64: dataUrl.slice(commaIndex + 1),
       })
     }
-    reader.onerror = () => reject(new Error('Failed to read the selected image file.'))
+    reader.onerror = () =>
+      reject(new Error('Failed to read the selected image file.'))
     reader.readAsDataURL(file)
   })
 }
@@ -182,7 +199,9 @@ export default function App() {
 
     textarea.style.height = 'auto'
     const contentHeight = textarea.scrollHeight
-    const maxHeight = Number.parseFloat(window.getComputedStyle(textarea).maxHeight)
+    const maxHeight = Number.parseFloat(
+      window.getComputedStyle(textarea).maxHeight,
+    )
     const cappedHeight = Number.isFinite(maxHeight)
       ? Math.min(contentHeight, maxHeight)
       : contentHeight
@@ -241,7 +260,9 @@ export default function App() {
         .trim()
       if (transcript) {
         setJobText((prev) => {
-          const joined = prev.trim() ? `${prev.trim()} ${transcript}` : transcript
+          const joined = prev.trim()
+            ? `${prev.trim()} ${transcript}`
+            : transcript
           return joined.slice(0, MAX_TEXT_LENGTH)
         })
       }
@@ -250,7 +271,9 @@ export default function App() {
     recognition.onerror = () => {
       setIsRecording(false)
       recognitionRef.current = null
-      setError('Could not capture voice input. Please check microphone permissions.')
+      setError(
+        'Could not capture voice input. Please check microphone permissions.',
+      )
     }
 
     recognition.onend = () => {
@@ -294,7 +317,11 @@ export default function App() {
         previewUrl: dataUrl,
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to read the selected photo.')
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to read the selected photo.',
+      )
       setPhoto(null)
     }
   }
@@ -329,7 +356,9 @@ export default function App() {
   }
 
   function handleDraftFieldChange(path, value) {
-    setDraftExtracted((prev) => (prev ? setValueAtPath(prev, path, value) : prev))
+    setDraftExtracted((prev) =>
+      prev ? setValueAtPath(prev, path, value) : prev,
+    )
     setManualCorrections((prev) => ({
       ...prev,
       [path]: value,
@@ -339,13 +368,19 @@ export default function App() {
   const hasPendingEdits = useMemo(() => {
     if (!result?.extracted || !draftExtracted) return false
     return Object.keys(manualCorrections).some(
-      (path) => getValueAtPath(draftExtracted, path) !== getValueAtPath(result.extracted, path)
+      (path) =>
+        getValueAtPath(draftExtracted, path) !==
+        getValueAtPath(result.extracted, path),
     )
   }, [draftExtracted, manualCorrections, result])
 
   const allCorrectedFields = useMemo(() => {
-    const fromResult = Array.isArray(result?.correctedFields) ? result.correctedFields : []
-    return Array.from(new Set([...fromResult, ...Object.keys(manualCorrections)]))
+    const fromResult = Array.isArray(result?.correctedFields)
+      ? result.correctedFields
+      : []
+    return Array.from(
+      new Set([...fromResult, ...Object.keys(manualCorrections)]),
+    )
   }, [manualCorrections, result])
 
   const checklist = useMemo(() => {
@@ -358,7 +393,7 @@ export default function App() {
             text: item.text || '',
             category: item.category || 'Safety',
             critical: Boolean(item.critical),
-          }
+          },
     )
   }, [result])
 
@@ -379,7 +414,9 @@ export default function App() {
     if (checklist.length > 0 && runId) {
       const allDone = checklist.every((item) => Boolean(next[item.id]))
       if (allDone) {
-        const elapsedMs = firstCheckAtRef.current ? now - firstCheckAtRef.current : 0
+        const elapsedMs = firstCheckAtRef.current
+          ? now - firstCheckAtRef.current
+          : 0
         const hasManualVerification = allCorrectedFields.length > 0
         const outcome = recordChecklistCompletion(safetyProfile, {
           runId,
@@ -394,15 +431,15 @@ export default function App() {
           setSafetyProfile(outcome.profile)
           if (outcome.newlyUnlockedCoupon) {
             setRecentRewardToast(
-              `+${outcome.pointsAwarded} points! You unlocked the 40% Electrical Tools Discount Coupon!`
+              `+${outcome.pointsAwarded} points! You unlocked the 40% Electrical Tools Discount Coupon!`,
             )
           } else if (outcome.wasRushed) {
             setRecentRewardToast(
-              `+${outcome.pointsAwarded} points earned. Tip: take time to verify each checklist step—rushed checks reduce Trust Score.`
+              `+${outcome.pointsAwarded} points earned. Tip: take time to verify each checklist step—rushed checks reduce Trust Score.`,
             )
           } else {
             setRecentRewardToast(
-              `+${outcome.pointsAwarded} points earned for completing the pre-work safety checklist!`
+              `+${outcome.pointsAwarded} points earned for completing the pre-work safety checklist!`,
             )
           }
         }
@@ -429,29 +466,45 @@ export default function App() {
 
       const data = await response.json().catch(() => null)
       if (!response.ok || !data?.status) {
-        throw new Error(data?.error || 'Could not re-evaluate corrected values.')
+        throw new Error(
+          data?.error || 'Could not re-evaluate corrected values.',
+        )
       }
 
       setResult(data)
       setDraftExtracted(structuredClone(data.extracted))
 
       if (runId) {
-        const updatedProfile = updateRunVerificationBehavior(safetyProfile, runId, {
-          result: data,
-          hasManualVerification: true,
-        })
+        const updatedProfile = updateRunVerificationBehavior(
+          safetyProfile,
+          runId,
+          {
+            result: data,
+            hasManualVerification: true,
+          },
+        )
         setSafetyProfile(updatedProfile)
       }
-      setRecentRewardToast('Safety rules re-evaluated using your manual corrections.')
+      setRecentRewardToast(
+        'Safety rules re-evaluated using your manual corrections.',
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to re-evaluate safety rules.')
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to re-evaluate safety rules.',
+      )
     } finally {
       setIsEvaluating(false)
     }
   }
 
   function handleTextareaKeyDown(event) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
       event.preventDefault()
       formRef.current?.requestSubmit()
     }
@@ -473,7 +526,9 @@ export default function App() {
     }
 
     if (trimmedText.length > MAX_TEXT_LENGTH) {
-      setError(`Job description must be ${MAX_TEXT_LENGTH} characters or fewer.`)
+      setError(
+        `Job description must be ${MAX_TEXT_LENGTH} characters or fewer.`,
+      )
       return
     }
 
@@ -488,7 +543,10 @@ export default function App() {
         payload.imageBase64 = photo.imageBase64
         payload.mimeType = photo.mimeType
       }
-      if (keepCorrectionsOnAnalyze && Object.keys(manualCorrections).length > 0) {
+      if (
+        keepCorrectionsOnAnalyze &&
+        Object.keys(manualCorrections).length > 0
+      ) {
         payload.manualOverrides = manualCorrections
       }
 
@@ -550,10 +608,13 @@ export default function App() {
     }
   }
 
-  const statusKey = result?.status && STATUS_META[result.status] ? result.status : 'warning'
+  const statusKey =
+    result?.status && STATUS_META[result.status] ? result.status : 'warning'
   const statusInfo = STATUS_META[statusKey]
   const findings = Array.isArray(result?.findings) ? result.findings : []
-  const completedCount = checklist.filter((item) => Boolean(checkedItems[item.id])).length
+  const completedCount = checklist.filter((item) =>
+    Boolean(checkedItems[item.id]),
+  ).length
 
   return (
     <div className={`app-shell ${result ? 'app-shell--has-results' : ''}`}>
@@ -561,7 +622,9 @@ export default function App() {
         ref={menuButtonRef}
         type="button"
         className={`menu-toggle-btn icon-pill-btn pill-surface ${isMenuOpen ? 'icon-pill-btn--active' : ''}`}
-        aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-label={
+          isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
+        }
         aria-expanded={isMenuOpen}
         aria-controls={sideMenuId}
         onClick={() => setIsMenuOpen((open) => !open)}
@@ -619,7 +682,8 @@ export default function App() {
       <header className="app-header">
         <h1 className="app-title">Spark Warden</h1>
         <p className="app-subtitle">
-          Pre-work electrical and HVAC safety check. Describe your job or upload a nameplate or panel photo.
+          Pre-work electrical and HVAC safety check. Describe your job or upload
+          a nameplate or panel photo.
         </p>
       </header>
 
@@ -635,7 +699,12 @@ export default function App() {
             Job details input
           </h2>
 
-          <form ref={formRef} className="job-form" onSubmit={handleSubmit} noValidate>
+          <form
+            ref={formRef}
+            className="job-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             <label className="sr-only" htmlFor={descriptionId}>
               Electrical or HVAC job description
             </label>
@@ -644,24 +713,44 @@ export default function App() {
               <button
                 type="button"
                 className={`icon-pill-btn pill-surface ${isUploadCardOpen ? 'icon-pill-btn--active' : ''}`}
-                aria-label={photo ? `Photo attached (${photo.name}). Open photo upload card` : 'Attach equipment or panel photo'}
+                aria-label={
+                  photo
+                    ? `Photo attached (${photo.name}). Open photo upload card`
+                    : 'Attach equipment or panel photo'
+                }
                 aria-expanded={isUploadCardOpen}
                 aria-controls={uploadCardId}
                 onClick={() => setIsUploadCardOpen((open) => !open)}
               >
-                <img src={imagePlaceholderIcon} alt="" className="icon-pill-img" aria-hidden="true" />
+                <img
+                  src={imagePlaceholderIcon}
+                  alt=""
+                  className="icon-pill-img"
+                  aria-hidden="true"
+                />
                 {photo && <span className="attached-dot" aria-hidden="true" />}
               </button>
 
               <button
                 type="button"
                 className={`icon-pill-btn pill-surface ${isRecording ? 'icon-pill-btn--recording' : ''}`}
-                aria-label={isRecording ? 'Stop voice dictation' : 'Dictate job description with microphone'}
+                aria-label={
+                  isRecording
+                    ? 'Stop voice dictation'
+                    : 'Dictate job description with microphone'
+                }
                 aria-pressed={isRecording}
                 onClick={handleToggleRecording}
               >
-                <img src={recordingIcon} alt="" className="icon-pill-img" aria-hidden="true" />
-                {isRecording && <span className="recording-dot" aria-hidden="true" />}
+                <img
+                  src={recordingIcon}
+                  alt=""
+                  className="icon-pill-img"
+                  aria-hidden="true"
+                />
+                {isRecording && (
+                  <span className="recording-dot" aria-hidden="true" />
+                )}
               </button>
 
               <textarea
@@ -698,7 +787,12 @@ export default function App() {
                   {isLoading ? (
                     <span className="spinner" aria-hidden="true" />
                   ) : (
-                    <img src={sendIcon} alt="" className="send-pill-img" aria-hidden="true" />
+                    <img
+                      src={sendIcon}
+                      alt=""
+                      className="send-pill-img"
+                      aria-hidden="true"
+                    />
                   )}
                   <span>{isLoading ? 'Analyzing...' : 'Analyze'}</span>
                 </button>
@@ -715,8 +809,18 @@ export default function App() {
               <div className="prompt-meta-right">
                 {photo && (
                   <span className="attached-chip pill-surface">
-                    <img src={clipIcon} alt="" className="attached-clip-img" aria-hidden="true" />
-                    <img src={photo.previewUrl} alt="" className="attached-chip-thumb" aria-hidden="true" />
+                    <img
+                      src={clipIcon}
+                      alt=""
+                      className="attached-clip-img"
+                      aria-hidden="true"
+                    />
+                    <img
+                      src={photo.previewUrl}
+                      alt=""
+                      className="attached-chip-thumb"
+                      aria-hidden="true"
+                    />
                     <span className="attached-chip-name">{photo.name}</span>
                   </span>
                 )}
@@ -736,7 +840,12 @@ export default function App() {
             >
               <div className="upload-card-header">
                 <h3 id="upload-card-heading" className="upload-card-title">
-                  <img src={clipIcon} alt="" className="inline-clip-img" aria-hidden="true" />
+                  <img
+                    src={clipIcon}
+                    alt=""
+                    className="inline-clip-img"
+                    aria-hidden="true"
+                  />
                   <span>Upload equipment or panel photo (optional)</span>
                 </h3>
                 <button
@@ -749,8 +858,10 @@ export default function App() {
               </div>
 
               <ul id={photoHintId} className="upload-constraints">
-                <li>Attach a clear photo of a nameplate, breaker panel, or wiring.</li>
-                <li>Accepted formats: image files only (JPEG, PNG, WebP, etc.).</li>
+                <li>
+                  Attach a clear photo of a nameplate, breaker panel, or wiring.
+                </li>
+                <li>Accepted formats: JPEG, PNG, or WebP images.</li>
                 <li>Maximum file size: 4 MB.</li>
               </ul>
 
@@ -761,7 +872,7 @@ export default function App() {
                 ref={fileInputRef}
                 id={photoId}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 className="file-input"
                 aria-describedby={photoHintId}
                 onChange={handleFileChange}
@@ -807,7 +918,10 @@ export default function App() {
         >
           {result && (
             <>
-              <div className={`status-banner ${statusInfo.bannerClass}`} role="status">
+              <div
+                className={`status-banner ${statusInfo.bannerClass}`}
+                role="status"
+              >
                 <span className="status-banner-icon">
                   <StatusIcon status={statusKey} size={32} />
                 </span>
@@ -821,44 +935,56 @@ export default function App() {
               </div>
 
               <section className="panel" aria-labelledby="findings-heading">
-                <span className="panel-eyebrow">Authoritative Rule-Based Verdicts</span>
+                <span className="panel-eyebrow">
+                  Authoritative Rule-Based Verdicts
+                </span>
                 <h2 id="findings-heading" className="section-heading">
                   Safety Findings &amp; Explanations
                 </h2>
                 {findings.length === 0 ? (
                   <p className="empty-findings">
-                    No safety rule violations were flagged from the provided job details. Still complete every step in the checklist below before touching live equipment.
+                    No safety rule violations were flagged from the provided job
+                    details. Still complete every step in the checklist below
+                    before touching live equipment.
                   </p>
                 ) : (
                   <ul className="findings-list">
                     {findings.map((finding, index) => {
-                      const level = finding.level === 'danger' ? 'danger' : 'warning'
+                      const level =
+                        finding.level === 'danger' ? 'danger' : 'warning'
                       return (
                         <li
                           key={`${finding.rule || 'finding'}-${index}`}
                           className={`finding-item finding-item--${level}`}
                         >
                           <div className="finding-top-row">
-                            <span className={`finding-badge finding-badge--${level}`}>
+                            <span
+                              className={`finding-badge finding-badge--${level}`}
+                            >
                               <StatusIcon status={level} size={14} />
                               <span>{level.toUpperCase()}</span>
                             </span>
                             {finding.rule && (
-                              <span className="finding-rule-code">{finding.rule}</span>
+                              <span className="finding-rule-code">
+                                {finding.rule}
+                              </span>
                             )}
                           </div>
 
                           <div className="finding-explain-grid">
                             <p className="finding-detail">
-                              <strong>What it is:</strong> {finding.what || finding.message}
+                              <strong>What it is:</strong>{' '}
+                              {finding.what || finding.message}
                             </p>
                             {finding.why && (
                               <p className="finding-detail finding-detail--why">
-                                <strong>Why it is dangerous:</strong> {finding.why}
+                                <strong>Why it is dangerous:</strong>{' '}
+                                {finding.why}
                               </p>
                             )}
                             <p className="finding-detail finding-detail--fix">
-                              <strong>What to check / correct:</strong> {finding.fix}
+                              <strong>What to check / correct:</strong>{' '}
+                              {finding.fix}
                             </p>
                           </div>
                         </li>
@@ -872,8 +998,13 @@ export default function App() {
                 <section className="panel" aria-labelledby="checklist-heading">
                   <div className="checklist-header-row">
                     <div>
-                      <span className="panel-eyebrow">Tailored to Job, Specs &amp; Hazards</span>
-                      <h2 id="checklist-heading" className="section-heading checklist-heading">
+                      <span className="panel-eyebrow">
+                        Tailored to Job, Specs &amp; Hazards
+                      </span>
+                      <h2
+                        id="checklist-heading"
+                        className="section-heading checklist-heading"
+                      >
                         Pre-work checklist
                       </h2>
                     </div>
@@ -901,13 +1032,25 @@ export default function App() {
                               className={`checklist-check-box ${isChecked ? 'checklist-check-box--checked' : ''}`}
                               aria-hidden="true"
                             >
-                              {isChecked && <img src={tickIcon} alt="" className="checklist-tick-img" />}
+                              {isChecked && (
+                                <img
+                                  src={tickIcon}
+                                  alt=""
+                                  className="checklist-tick-img"
+                                />
+                              )}
                             </span>
                             <div className="checklist-content">
-                              <span className={isChecked ? 'checklist-text--done' : undefined}>
+                              <span
+                                className={
+                                  isChecked ? 'checklist-text--done' : undefined
+                                }
+                              >
                                 {item.text}
                               </span>
-                              <span className={`checklist-category ${item.critical ? 'checklist-category--critical' : ''}`}>
+                              <span
+                                className={`checklist-category ${item.critical ? 'checklist-category--critical' : ''}`}
+                              >
                                 {item.category}
                               </span>
                             </div>
@@ -934,7 +1077,10 @@ export default function App() {
               />
 
               {result.disclaimer && (
-                <aside className="disclaimer-box" aria-label="Safety disclaimer">
+                <aside
+                  className="disclaimer-box"
+                  aria-label="Safety disclaimer"
+                >
                   <strong>Disclaimer:</strong> {result.disclaimer}
                 </aside>
               )}

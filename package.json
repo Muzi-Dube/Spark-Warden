@@ -7,10 +7,26 @@
     "start": "node server.js",
     "dev:server": "node server.js",
     "dev:client": "npm --prefix client run dev",
-    "build": "npm --prefix client run build"
+    "build": "npm --prefix client run build",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint . && npm --prefix client run lint",
+    "format": "prettier --write app.js errors.js extraction.js fields.js gemini.js responseCache.js rules.js server.js validation.js eslint.config.js vitest.config.js test/**/*.js client/src/App.jsx README.md TESTING.md",
+    "format:check": "prettier --check app.js errors.js extraction.js fields.js gemini.js responseCache.js rules.js server.js validation.js eslint.config.js vitest.config.js test/**/*.js client/src/App.jsx README.md TESTING.md"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
-    "express": "^5.1.0"
+    "compression": "^1.8.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2",
+    "vitest": "^4.1.12"
   }
 }

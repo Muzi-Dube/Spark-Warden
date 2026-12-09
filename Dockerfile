@@ -9,7 +9,7 @@ FROM node:20-slim
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
-COPY server.js rules.js ./
+COPY server.js app.js errors.js extraction.js fields.js gemini.js responseCache.js rules.js validation.js ./
 COPY --from=client-build /app/public ./public
 ENV PORT=8080
 CMD ["node", "server.js"]

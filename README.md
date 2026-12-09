@@ -97,7 +97,6 @@ Clone the repository:
 git clone https://github.com/Muzi-Dube/Spark-Warden.git
 cd Spark-Warden
 ```
-
 Install dependencies:
 
 ```bash
@@ -114,13 +113,19 @@ Start the application using the appropriate start script defined in `package.jso
 
 Open the local application in your browser using the server's configured address and port.
 
+### Automated Tests
+
+Run the offline test suite with `npm test`. See [TESTING.md](./TESTING.md) for coverage and test scope.
+
 ## Safety Disclaimer
 
 Spark Warden is a decision-support tool designed to assist with preliminary electrical safety assessments.
 
-It is not a substitute for qualified professional judgement, applicable electrical regulations, manufacturer documentation, or established workplace safety procedures.
+It is not a substitute for qualified professional judgement, applicable electrical regulations, manufacturer documentation, or established workplace safety procedures. Ampacity values are based on a simplified copper table; always follow local code, equipment documentation, and qualified supervision.
 
 AI-extracted information and automated assessments must be independently verified before any electrical work is undertaken.
+
+Contact details on the Contact page are fictional.
 
 ## The Vision
 
