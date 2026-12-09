@@ -363,6 +363,8 @@ export default function App() {
   }, [result])
 
   function toggleChecklistItem(itemId) {
+    if (checkedItems[itemId]) return
+
     const now = new Date().getTime()
     if (!firstCheckAtRef.current) {
       firstCheckAtRef.current = now
@@ -370,7 +372,7 @@ export default function App() {
 
     const next = {
       ...checkedItems,
-      [itemId]: !checkedItems[itemId],
+      [itemId]: true,
     }
     setCheckedItems(next)
 
@@ -892,6 +894,7 @@ export default function App() {
                               type="checkbox"
                               className="checklist-checkbox sr-only"
                               checked={isChecked}
+                              disabled={isChecked}
                               onChange={() => toggleChecklistItem(item.id)}
                             />
                             <span

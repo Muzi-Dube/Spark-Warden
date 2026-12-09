@@ -5,7 +5,7 @@ import {
   COUPON_CODE,
   COUPON_THRESHOLD,
   calculateTrustScore,
-  getTrustLevel,
+  getGamifierLevel,
 } from '../utils/gamification'
 
 export default function SafetyStatusPanel({
@@ -22,7 +22,7 @@ export default function SafetyStatusPanel({
   const couponUnlocked = Boolean(profile?.couponUnlocked || points >= COUPON_THRESHOLD)
 
   const { score: trustScore, factors } = calculateTrustScore(profile)
-  const levelInfo = getTrustLevel(trustScore)
+  const level = getGamifierLevel(points)
 
   async function handleCopyCoupon() {
     try {
@@ -35,22 +35,22 @@ export default function SafetyStatusPanel({
   }
 
   return (
-    <section className="safety-status-strip" aria-label="Safety trust level and points progress">
+    <section className="safety-status-strip" aria-label="Gamifier level, trust score, and points progress">
       <div className="safety-status-summary">
         <div className="trust-summary-group">
-          <span className="level-badge" title={`Level ${levelInfo.level}: ${levelInfo.title}`}>
+          <span className="level-badge" title={`Gamifier level ${level}`}>
             <img src={medalIcon} alt="" className="level-medal-img" aria-hidden="true" />
-            <span>{levelInfo.badge}</span>
+            <span>L{level}</span>
           </span>
           <div className="trust-meta">
             <div className="trust-title-row">
-              <span className="trust-level-name">
-                Lv.{levelInfo.level} · {levelInfo.title}
+              <span className="gamifier-level-name">
+                Lv.{level}
               </span>
               <span className="trust-score-chip">Trust {trustScore}/100</span>
             </div>
             <span className="trust-subcaption">
-              Calculated from safety habits independently of points
+              Level increases every 100 checklist points
             </span>
           </div>
         </div>
@@ -161,7 +161,7 @@ export default function SafetyStatusPanel({
               </>
             ) : (
               <p className="details-description">
-                Complete pre-work safety checklists (+10 to +17 pts each) to reach {COUPON_THRESHOLD} points and unlock a hypothetical 40% off electrical tools coupon. Progress is saved locally in this browser.
+                Complete every item in a pre-work safety checklist to earn 10 points and unlock a hypothetical 40% off electrical tools coupon at {COUPON_THRESHOLD} points. Progress is saved locally in this browser.
               </p>
             )}
 

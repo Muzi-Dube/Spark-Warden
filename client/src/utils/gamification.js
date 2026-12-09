@@ -2,20 +2,8 @@ const STORAGE_KEY = 'spark_warden_safety_profile_v1'
 export const COUPON_THRESHOLD = 100
 export const COUPON_CODE = 'SPARKWARDEN-40OFF'
 
-export const TRUST_LEVELS = [
-  { level: 1, minScore: 0, title: 'Probationary Tech', badge: 'L1' },
-  { level: 2, minScore: 40, title: 'Safety Apprentice', badge: 'L2' },
-  { level: 3, minScore: 60, title: 'Reliable Journeyman', badge: 'L3' },
-  { level: 4, minScore: 75, title: 'Senior Guardian', badge: 'L4' },
-  { level: 5, minScore: 90, title: 'Master Spark Warden', badge: 'L5' },
-]
-
-export function getTrustLevel(score) {
-  let current = TRUST_LEVELS[0]
-  for (const tier of TRUST_LEVELS) {
-    if (score >= tier.minScore) current = tier
-  }
-  return current
+export function getGamifierLevel(points) {
+  return Math.min(100, Math.floor(Math.max(0, Number(points) || 0) / 100))
 }
 
 /**
@@ -26,7 +14,7 @@ export function calculateTrustScore(profile) {
   const runs = Array.isArray(profile?.recentRuns) ? profile.recentRuns : []
   if (runs.length === 0) {
     return {
-      score: 50,
+      score: 0,
       factors: {
         completionRate: null,
         proceduralRate: null,
@@ -56,11 +44,10 @@ export function calculateTrustScore(profile) {
   const streak = Math.max(0, Number(profile?.safeStreak) || 0)
   const streakBonus = Math.min(10, streak * 2)
 
-  // Baseline 50; consistent safe habits raise toward 100 over time, risky habits lower it.
-  let score = 50
-  score += Math.round(completionRate * 22 * maturity)
-  score += Math.round(proceduralRate * 16 * maturity)
-  score += Math.round(verificationRate * 10 * maturity)
+  let score = 0
+  score += Math.round(completionRate * 40 * maturity)
+  score += Math.round(proceduralRate * 30 * maturity)
+  score += Math.round(verificationRate * 20 * maturity)
   score += streakBonus
 
   if (total >= 2 && proceduralRate < 0.5) {
@@ -195,18 +182,13 @@ export function updateRunVerificationBehavior(profile, runId, { result, hasManua
   return next
 }
 
-export function computeChecklistPoints({ result, hasPhoto, hasManualVerification }) {
-  let pts = 10
-  if (hasPhoto) pts += 2
-  if (hasManualVerification) pts += 2
-  if (result?.status === 'danger') pts += 3
-  else if (result?.status === 'warning') pts += 1
-  return pts
+export function computeChecklistPoints() {
+  return 10
 }
 
 export function recordChecklistCompletion(
   profile,
-  { runId, result, hasPhoto, hasManualVerification, elapsedMs, itemCount }
+  { runId, hasManualVerification, elapsedMs, itemCount }
 ) {
   if (!runId) return { profile, pointsAwarded: 0, newlyUnlockedCoupon: false, wasRushed: false }
   if (profile.awardedRunIds.includes(runId)) {
@@ -215,7 +197,7 @@ export function recordChecklistCompletion(
 
   // Detect unrealistically fast speed-clicking across 4+ checklist items
   const wasRushed = itemCount >= 4 && typeof elapsedMs === 'number' && elapsedMs < 1500
-  const pointsAwarded = computeChecklistPoints({ result, hasPhoto, hasManualVerification })
+  const pointsAwarded = computeChecklistPoints()
   const nextPoints = (profile.points || 0) + pointsAwarded
   const newlyUnlockedCoupon = !profile.couponUnlocked && nextPoints >= COUPON_THRESHOLD
 
